@@ -11,6 +11,7 @@ interface Props {
   onChange: (changes: Partial<PanelDoc>) => void;
   onFocus: () => void;
   zIndex: number;
+  onMicLevel?: (level: number) => void;
 }
 
 const W = 600;
@@ -19,7 +20,7 @@ const WAVE_H = 90;
 const MAX_HZ = 8000;
 
 export function SoundWindow(props: Props) {
-  const { doc, onChange } = props;
+  const { doc, onChange, onMicLevel } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const readout = useRef<HTMLPreElement>(null);
   const [running, setRunning] = useState(audio.running);
@@ -50,6 +51,8 @@ export function SoundWindow(props: Props) {
 
     const loop = () => {
       const { waveform, spectrum, sampleRate } = audio;
+      
+      onMicLevel?.(rms(waveform));
 
       ctx.fillStyle = '#fafafa';
       ctx.fillRect(0, 0, W, H);

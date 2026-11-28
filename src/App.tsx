@@ -16,7 +16,7 @@ export type PanelKey = 'sound' | 'camera' | 'drawing' | 'brush' | 'colorpicker';
 
 const DEFAULT_PANELS: Record<PanelKey, PanelDoc> = {
   sound:   { position: { x: 40,  y: 40,  w: 420, h: 520 } },
-  camera:  { position: { x: 480, y: 40,  w: 400, h: 340 } },
+  camera:  { position: { x: 480, y: 40,  w: 380, h: 340 } },
   drawing: { position: { x: 900, y: 40,  w: 640, h: 700 } },
   brush:   { position: { x: 480, y: 400, w: 400, h: 360 } },
   colorpicker: { position: { x: 100, y: 100, w: 100, h: 360 } }
@@ -60,6 +60,7 @@ export default function App() {
   const [showMic, setShowMic] = useState(false);
   const [pickerPos, setPickerPos] = useState({ x: 100, y: 100 }); // remembered across picker open/close
   const [pickerHistory, setPickerHistory] = useState<string[]>([]); // remembered across picker open/close
+  const micSendRef = useRef<((level: number) => void) | null>(null);
 
   const [panels, setPanels] = useState<Record<PanelKey, PanelDoc>>(() => {
     let saved: Partial<Record<PanelKey, Partial<PanelDoc>>> = {};
@@ -256,6 +257,8 @@ export default function App() {
           isColorPickerOwner={colorPickerOwner === sketch.id}
           setColorPickerOwner={setColorPickerOwner}
           setShowMic={setShowMic}
+          onRegisterMicSend={(fn) => { micSendRef.current = fn; }}
+          onUnregisterMicSend={() => { micSendRef.current = null; }}
         />
       ))}
   
@@ -276,6 +279,7 @@ export default function App() {
         onChange={c => updatePanel('sound', c)}
         onFocus={() => bringToFront('sound')}
         zIndex={zIndexMap['sound'] ?? 1}
+        onMicLevel={(level) => micSendRef.current?.(level)}
       />
       <CameraWindow
         doc={panels.camera}

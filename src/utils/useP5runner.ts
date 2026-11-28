@@ -7,6 +7,14 @@ const P5_HANDLERS = [
 ];
 
 const customFunctions = `
+  window.__micLevel = 0;
+
+  window.addEventListener('message', (e) => {
+    if (e.data?.type === 'MIC_LEVEL') {
+      window.__micLevel = e.data.level;
+    }
+  });
+
   window.createCustomColorPicker = function(defaultColor) {
     const color = defaultColor ?? '#FF0000';
     window.parent.postMessage({ type: 'OPEN_COLOR_PICKER', color }, '*');
@@ -26,7 +34,7 @@ const customFunctions = `
   window.createCustomMic = function() {
     window.parent.postMessage({ type: 'OPEN_MIC' }, '*');
     return {
-      getLevel: () => window.__micLevel ?? 0,
+      getLevel: () => window.__micLevel,
     };
   };
 `;

@@ -31,9 +31,11 @@ interface DrawingSoftwareProps {
   isColorPickerOwner: boolean;
   setColorPickerOwner: React.Dispatch<React.SetStateAction<string | null>>;
   setShowMic: React.Dispatch<React.SetStateAction<boolean>>;
+  onRegisterMicSend: (fn: (level: number) => void) => void;
+  onUnregisterMicSend: () => void;
 }
 
-export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zIndex, modules, setPickerColor, setShowColorPicker, setLiveColor, liveColor, isColorPickerOwner, setColorPickerOwner, setShowMic }: DrawingSoftwareProps) {
+export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zIndex, modules, setPickerColor, setShowColorPicker, setLiveColor, liveColor, isColorPickerOwner, setColorPickerOwner, setShowMic, onRegisterMicSend, onUnregisterMicSend }: DrawingSoftwareProps) {
     // refs
   const editorRef = useRef<HTMLDivElement>(null);
   const editorWRef = useRef(sketch.editorPosition.w);
@@ -255,6 +257,15 @@ export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zI
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
+
+  useEffect(() => {
+  onRegisterMicSend((level) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'MIC_LEVEL', level }, '*'
+    );
+  });
+  return () => onUnregisterMicSend();
+}, []);
 
   // forward color picker changes into the sketch iframe (handled by createCustomColorPicker)
   useEffect(() => {
