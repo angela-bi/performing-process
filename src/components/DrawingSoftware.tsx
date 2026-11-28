@@ -6,6 +6,7 @@ import { tags as t } from "@lezer/highlight";
 import { buildSketchHTML } from '../utils/useP5runner';
 import { findSyntaxError } from '../utils/syntax';
 import type { Sketch, ModuleDoc } from '../App';
+import type { SliderState } from '../App';
 
 const CustomHighlightStyle = HighlightStyle.define([
   { tag: t.keyword, color: "#7A5B3A" },
@@ -33,9 +34,14 @@ interface DrawingSoftwareProps {
   setShowMic: React.Dispatch<React.SetStateAction<boolean>>;
   onRegisterMicSend: (fn: (level: number) => void) => void;
   onUnregisterMicSend: () => void;
+  openSlider: (config: Omit<SliderState, 'pos' | 'sketchId'>, sketchPos: { x: number; y: number }, sketchId: string) => void;
+  closeSlider: (id: string) => void;
+  onRegisterSliderSend: (fn: (id: string, value: number) => void) => void;
+  onUnregisterSliderSend: () => void;
+  closeSlidersBySketch: (sketchId: string) => void;
 }
 
-export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zIndex, modules, setPickerColor, setShowColorPicker, setLiveColor, liveColor, isColorPickerOwner, setColorPickerOwner, setShowMic, onRegisterMicSend, onUnregisterMicSend }: DrawingSoftwareProps) {
+export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zIndex, modules, setPickerColor, setShowColorPicker, setLiveColor, liveColor, isColorPickerOwner, setColorPickerOwner, setShowMic, onRegisterMicSend, onUnregisterMicSend, openSlider, closeSlider, onRegisterSliderSend, onUnregisterSliderSend, closeSlidersBySketch }: DrawingSoftwareProps) {
     // refs
   const editorRef = useRef<HTMLDivElement>(null);
   const editorWRef = useRef(sketch.editorPosition.w);
@@ -65,6 +71,8 @@ export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zI
   const [panelW, setPanelW] = useState(sketch.editorPosition.w + sketch.previewPosition.w + SPLITTER_W);
   const panelWRef = useRef(panelW);
 
+  const posRef = useRef(pos);
+
   /////////////////////////
   // dragging functionality
   //////////////////////////
@@ -78,10 +86,12 @@ export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zI
 
   function onPointerMove(e: React.PointerEvent) {
     if (!dragging.current) return;
-    setPos({
+    const next = {
       x: dragStart.current.wx + (e.clientX - dragStart.current.mx),
       y: dragStart.current.wy + (e.clientY - dragStart.current.my),
-    });
+    };
+    posRef.current = next;  // ← add this
+    setPos(next);
   }
 
   function onPointerUp() {
@@ -253,19 +263,40 @@ export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zI
       if (e.data?.type === 'OPEN_MIC') {
         setShowMic(true);
       }
+      if (e.data?.type === 'OPEN_SLIDER') {
+        openSlider({
+          id: e.data.id,
+          min: e.data.min,
+          max: e.data.max,
+          value: e.data.value,
+          step: e.data.step,
+        }, posRef.current, sketch.id);
+      }
+      if (e.data?.type === 'CLOSE_SLIDER') {
+        closeSlider(e.data.id);
+      }
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
   useEffect(() => {
-  onRegisterMicSend((level) => {
-    iframeRef.current?.contentWindow?.postMessage(
-      { type: 'MIC_LEVEL', level }, '*'
-    );
-  });
-  return () => onUnregisterMicSend();
-}, []);
+    onRegisterMicSend((level) => {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'MIC_LEVEL', level }, '*'
+      );
+    });
+    return () => onUnregisterMicSend();
+  }, []);
+
+  useEffect(() => {
+    onRegisterSliderSend((id, value) => {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'SLIDER_UPDATE', id, value }, '*'
+      );
+    });
+    return () => onUnregisterSliderSend();
+  }, []);
 
   // forward color picker changes into the sketch iframe (handled by createCustomColorPicker)
   useEffect(() => {
@@ -277,6 +308,7 @@ export function DrawingSoftware({ sketch, onChange, onRun, onFocus, onDelete, zI
   setShowColorPicker(false);
   // setColorPickerOwner(null);
   setShowMic(false);
+  closeSlidersBySketch(sketch.id);
 }, [sketch.runCount]);
 
   return (

@@ -37,6 +37,31 @@ const customFunctions = `
       getLevel: () => window.__micLevel,
     };
   };
+
+  window.createCustomSlider = function(min, max, value, step) {
+    const id = Math.random().toString(36).slice(2);  // unique id per slider
+    let _value = value ?? min ?? 0;
+
+    window.parent.postMessage({
+      type: 'OPEN_SLIDER',
+      id,
+      min: min ?? 0,
+      max: max ?? 100,
+      value: _value,
+      step: step ?? 1,
+    }, '*');
+
+    window.addEventListener('message', (e) => {
+      if (e.data?.type === 'SLIDER_UPDATE' && e.data.id === id) {
+        _value = e.data.value;
+      }
+    });
+
+    return {
+      value: () => _value,
+      remove: () => window.parent.postMessage({ type: 'CLOSE_SLIDER', id }, '*'),
+    };
+  };
 `;
 
 export function buildSketchHTML(code: string, snapshot?: string, modules: ModuleDoc[] = []): string {

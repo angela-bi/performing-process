@@ -11,11 +11,12 @@ import { SoundWindow } from './components/SoundWindow';
 import { CameraWindow } from './components/CameraWindow';
 import { DrawingSoftware } from './components/DrawingSoftware';
 import { ColorPicker } from './components/ColorPicker';
+import { Slider } from './components/Slider';
 
 export type PanelKey = 'sound' | 'camera' | 'drawing' | 'brush' | 'colorpicker';
 
 const DEFAULT_PANELS: Record<PanelKey, PanelDoc> = {
-  sound:   { position: { x: 40,  y: 40,  w: 420, h: 520 } },
+  sound:   { position: { x: 40,  y: 40,  w: 420, h: 420 } },
   camera:  { position: { x: 480, y: 40,  w: 380, h: 340 } },
   drawing: { position: { x: 900, y: 40,  w: 640, h: 700 } },
   brush:   { position: { x: 480, y: 400, w: 400, h: 360 } },
@@ -52,6 +53,16 @@ export interface ModuleDoc {
   minimized?: boolean;
 }
 
+export interface SliderState {
+  id: string;
+  min: number;
+  max: number;
+  value: number;
+  step: number;
+  pos: { x: number; y: number; w: number; h: number };
+  sketchId: string;
+}
+
 export default function App() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [pickerColor, setPickerColor] = useState('#FF0000');   // initial color the picker opens with
@@ -61,6 +72,8 @@ export default function App() {
   const [pickerPos, setPickerPos] = useState({ x: 100, y: 100 }); // remembered across picker open/close
   const [pickerHistory, setPickerHistory] = useState<string[]>([]); // remembered across picker open/close
   const micSendRef = useRef<((level: number) => void) | null>(null);
+  const [sliders, setSliders] = useState<Record<string, SliderState>>({});
+  const sliderSendersRef = useRef<Map<string, (id: string, value: number) => void>>(new Map());
 
   const [panels, setPanels] = useState<Record<PanelKey, PanelDoc>>(() => {
     let saved: Partial<Record<PanelKey, Partial<PanelDoc>>> = {};
@@ -215,8 +228,46 @@ export default function App() {
   };
 
   ///////////////////
-  // communicating between components
+  // sliders
   /////////////////
+
+  function openSlider(config: Omit<SliderState, 'pos' | 'sketchId'>, sketchPos: { x: number; y: number }, sketchId: string) {
+    setSliders(prev => ({
+      ...prev,
+      [config.id]: {
+        ...config,
+        sketchId,
+        pos: { x: sketchPos.x + 20, y: sketchPos.y + 20, w: 260, h: 100 },
+      }
+    }));
+  }
+
+  function closeSlider(id: string) {
+    setSliders(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function closeSlidersBySketch(sketchId: string) {
+    setSliders(prev => {
+      const next = { ...prev };
+      Object.keys(next).forEach(id => {
+        if (next[id].sketchId === sketchId) delete next[id];
+      });
+      return next;
+    });
+  }
+
+  function updateSliderValue(id: string, value: number) {
+    setSliders(prev => ({
+      ...prev,
+      [id]: { ...prev[id], value },
+    }));
+    // send to all sketches
+    sliderSendersRef.current.forEach(send => send(id, value));
+  }
 
   return (
     <div
@@ -239,6 +290,25 @@ export default function App() {
       />
       )
       }
+
+      {Object.values(sliders).map(slider => (
+        <Slider
+          key={slider.id}
+          slider={slider}
+          doc={{ position: slider.pos }}
+          onDocChange={changes => {
+            if (!changes.position) return;  // ← add guard
+            setSliders(prev => ({
+              ...prev,
+              [slider.id]: { ...prev[slider.id], pos: changes.position! },
+            }));
+          }}
+          onFocus={() => bringToFront(`slider-${slider.id}`)}
+          zIndex={zIndexMap[`slider-${slider.id}`] ?? 1}
+          onClose={() => closeSlider(slider.id)}
+          onChange={updateSliderValue}
+        />
+      ))}
     
       {sketches.map(sketch => (
         <DrawingSoftware
@@ -259,20 +329,13 @@ export default function App() {
           setShowMic={setShowMic}
           onRegisterMicSend={(fn) => { micSendRef.current = fn; }}
           onUnregisterMicSend={() => { micSendRef.current = null; }}
+          closeSlidersBySketch={closeSlidersBySketch}
+          openSlider={openSlider}
+          closeSlider={closeSlider}
+          onRegisterSliderSend={(fn) => sliderSendersRef.current.set(sketch.id, fn)}
+          onUnregisterSliderSend={() => sliderSendersRef.current.delete(sketch.id)}
         />
       ))}
-  
-      {/* {modules.map(m => (
-        <Module
-          key={m.id}
-          module={m}
-          allNames={modules.map(x => x.name)}
-          onChange={changes => updateModule(m.id, changes)}
-          onFocus={() => bringToFront(m.id)}
-          onDelete={() => removeModule(m.id)}
-          zIndex={zIndexMap.current[m.id] ?? 1}
-        />
-      ))} */}
 
       <SoundWindow
         doc={panels.sound}
