@@ -17,7 +17,6 @@ export function CameraWindow(props: Props) {
   const [on, setOn] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [error, setError] = useState('');
-  const [mirror, setMirror] = useState(true);
 
   useEffect(() => {
     if (!on) return;
@@ -69,6 +68,30 @@ export function CameraWindow(props: Props) {
       minH={180}
       actions={
         <>
+          <button
+            onPointerDown={e => e.stopPropagation()}
+            onClick={() => setOn(o => !o)}
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px 0px' }}
+            >
+            {on ? (
+                <svg width="40px" height="40px" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+                <circle r="8" cx="9" cy="9" fill="#969696" />
+                <rect x="6" y="6" width="6" height="6" fill="white" />
+                </svg>
+            ) : (
+                <svg width="40px" height="40px" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+                <circle r="8" cx="9" cy="9" fill="#ED225E" />
+                <polygon points="5.5 5 13 9 5 14" fill="white" />
+                </svg>
+            )}
+          </button>
+          {/* <button
+            onClick={() => setOn(o => !o)}
+            style={{ padding: '3px 10px', borderRadius: 6, border: 'none', cursor: 'pointer',
+              background: on ? '#bdbdbd' : '#ED225E', color: '#fff', fontSize: 11 }}
+          >
+            {on ? 'Stop' : 'Start'}
+          </button> */}
           {devices.length > 1 && (
             <select
               value={doc.deviceId ?? ''}
@@ -80,22 +103,6 @@ export function CameraWindow(props: Props) {
               ))}
             </select>
           )}
-          <label style={{ fontSize: 11, display: 'flex', gap: 4, alignItems: 'center' }}>
-            <input
-              type="checkbox"
-              checked={mirror}
-              onChange={e => setMirror(e.target.checked)}
-              style={{ accentColor: '#ED225E' }}
-            />
-            mirror
-          </label>
-          <button
-            onClick={() => setOn(o => !o)}
-            style={{ padding: '3px 10px', borderRadius: 6, border: 'none', cursor: 'pointer',
-              background: on ? '#bdbdbd' : '#ED225E', color: '#fff', fontSize: 11 }}
-          >
-            {on ? 'Stop' : 'Start'}
-          </button>
         </>
       }
     >
@@ -106,7 +113,7 @@ export function CameraWindow(props: Props) {
         muted
         style={{
           width: '100%', height: '100%', objectFit: 'contain', background: '#111', display: 'block',
-          transform: mirror ? 'scaleX(-1)' : 'none',
+          transform: 'scaleX(-1)'
         }}
       />
     </Panel>

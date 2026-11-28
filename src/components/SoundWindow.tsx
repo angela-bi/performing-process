@@ -90,16 +90,36 @@ export function SoundWindow(props: Props) {
   }, []);
 
   return (
-    <Panel {...props} label="sound" headerColor='#f5f5f5' minW={260} minH={200}>
+    <Panel 
+      {...props} 
+      label="sound" 
+      headerColor='#f5f5f5' 
+      minW={260} 
+      minH={200}
+      playButton={true}
+      actions={
+        <button
+          onPointerDown={e => e.stopPropagation()}
+          onClick={() => running ? stop() : start(doc.deviceId)}
+          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px 0px' }}
+        >
+          {running ? (
+            <svg width="40px" height="40px" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+              <circle r="8" cx="9" cy="9" fill="#969696" />
+              <rect x="6" y="6" width="6" height="6" fill="white" />
+            </svg>
+          ) : (
+            <svg width="40px" height="40px" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+              <circle r="8" cx="9" cy="9" fill="#ED225E" />
+              <polygon points="5.5 5 13 9 5 14" fill="white" />
+            </svg>
+          )}
+        </button>
+      }
+    >
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button
-            onClick={() => (running ? stop() : start(doc.deviceId))}
-            style={{ padding: '6px 12px', borderRadius: 8, border: 'none', cursor: 'pointer',
-              background: running ? '#bdbdbd' : '#ED225E', color: '#fff', fontSize: 12 }}
-          >
-            {running ? 'Stop microphone' : 'Start microphone'}
-          </button>
+          
           {devices.length > 1 && (
             <select
               value={doc.deviceId ?? ''}

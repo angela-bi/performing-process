@@ -1,14 +1,19 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
+import type { PanelDoc } from '../App';
+import { Panel } from './Panel';
 
 export interface HSVA { h: number; s: number; v: number; a: number }
 
 export interface ColorPickerProps {
   color?: string;
-  onChange?: (hex: string, hsva: HSVA) => void;
   zIndex?: number;
   onFocus?: () => void;
-  showColorPicker: boolean;
-  setPickerColor: React.Dispatch<React.SetStateAction<string>>;
+  history: string[];
+  setHistory: React.Dispatch<React.SetStateAction<string[]>>;
+  doc: PanelDoc;
+  onClose?: () => void;
+  onChange: (hex: string) => void;
+  onDocChange: (changes: Partial<PanelDoc>) => void;
 }
 
 function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
@@ -253,33 +258,10 @@ function SatValCanvas({
 
 const MAX_HISTORY = 12;
 
-export function ColorPicker({ color = '#FF0000', onChange, zIndex, onFocus, setPickerColor, showColorPicker }: ColorPickerProps) {
+export function ColorPicker({ color = '#FF0000', onChange, onClose, onDocChange, zIndex, onFocus, doc, history, setHistory }: ColorPickerProps) {
   const [hsva, setHsva] = useState<HSVA>(() => hexToHsva(color));
   const [hexField, setHexField] = useState(color.toUpperCase());
-  const [history, setHistory] = useState<string[]>([]);
   const historyTimer = useRef<number | undefined>(undefined);
-
-  const [pos, setPos] = useState({ x: 100, y: 100 });
-    const dragging = useRef(false);
-    const dragStart = useRef({ mx: 0, my: 0, wx: 0, wy: 0 });
-
-    function onPointerDown(e: React.PointerEvent) {
-    dragging.current = true;
-    dragStart.current = { mx: e.clientX, my: e.clientY, wx: pos.x, wy: pos.y };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    }
-
-    function onPointerMove(e: React.PointerEvent) {
-    if (!dragging.current) return;
-    setPos({
-        x: dragStart.current.wx + (e.clientX - dragStart.current.mx),
-        y: dragStart.current.wy + (e.clientY - dragStart.current.my),
-    });
-    }
-
-    function onPointerUp() {
-    dragging.current = false;
-    }
 
   // sync when prop changes externally
   useEffect(() => {
@@ -297,7 +279,7 @@ export function ColorPicker({ color = '#FF0000', onChange, zIndex, onFocus, setP
     setHsva(next);
     const nextHex = hsvaToHex(next.h, next.s, next.v, next.a);
     setHexField(nextHex);
-    onChange?.(nextHex, next);
+    onChange?.(nextHex);
 
     clearTimeout(historyTimer.current);
     historyTimer.current = window.setTimeout(() => {
@@ -306,7 +288,7 @@ export function ColorPicker({ color = '#FF0000', onChange, zIndex, onFocus, setP
         return [nextHex, ...prev.filter(x => x !== nextHex)].slice(0, MAX_HISTORY);
         });
     }, 500);
-    }, [onChange]);
+    }, [onChange, setHistory]);
 
   // ── input handlers ──
 
@@ -321,27 +303,6 @@ export function ColorPicker({ color = '#FF0000', onChange, zIndex, onFocus, setP
   const onSVChange = useCallback((ss: number, vv: number) => {
     commit({ ...hsva, s: ss, v: vv });
   }, [hsva, commit]);
-
-  const onHexCommit = useCallback(() => {
-    let val = hexField.trim();
-    if (!val.startsWith('#')) val = '#' + val;
-    if (!/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(val)) {
-      setHexField(hex); // revert
-      return;
-    }
-    const next = hexToHsva(val);
-    // pushHistory(val.toUpperCase());
-    commit(next);
-  }, [hexField, hex, commit]);
-
-  const onRGBCommit = useCallback(() => {
-    const rr = Math.max(0, Math.min(255, parseInt(String(r)) || 0));
-    const gg = Math.max(0, Math.min(255, parseInt(String(g)) || 0));
-    const bb = Math.max(0, Math.min(255, parseInt(String(b)) || 0));
-    const [hh, ss, vv] = rgbToHsv(rr, gg, bb);
-    // pushHistory(hsvaToHex(hh, ss, vv, a));
-    commit({ h: hh, s: ss, v: vv, a });
-  }, [r, g, b, a, commit]);
 
   const onEyeDrop = useCallback(async () => {
     if (typeof (window as any).EyeDropper === 'undefined') return;
@@ -360,53 +321,17 @@ export function ColorPicker({ color = '#FF0000', onChange, zIndex, onFocus, setP
 
 
   return (
-    <div
-        onMouseDown={onFocus}
-        style={{
-            width: '260px',
-            left: pos.x,
-            top: pos.y,
-            zIndex,
-            position: 'absolute',
-            backgroundColor: '#fff',
-            border: '1px solid #ddd',
-            borderRadius: '10px',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
-        }}
+    <Panel
+      label="color picker"
+      headerColor="#f5f5f5"
+      doc={doc}
+      onChange={onDocChange}
+      onFocus={onFocus ?? (() => {})}
+      zIndex={zIndex ?? 1}
+      minW={250}
+      minH={200}
+      onClose={onClose}
     >
-        <div
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            style={{
-                display: 'flex',
-                alignItems: 'center',
-                flexShrink: 0,
-                padding: '4px 8px',
-                backgroundColor: '#f5f5f5',
-                borderBottom: '1px solid #ddd',
-                gap: '8px',
-                fontFamily: 'Montserrat, sans-serif',
-                fontSize: '12px', color: '#888',
-                cursor: 'grab',
-                userSelect: 'none',
-            }}
-        >
-            color picker
-            <button
-                onPointerDown={e => e.stopPropagation()}
-                // onClick={onDelete}
-                style={{ border: 'none', background: 'transparent', padding: '4px', marginLeft: 'auto' }}
-                >
-                <svg width="25px" height="25px" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
-                    <line x1="6" y1="6" x2="12" y2="12" stroke="#bdbdbd" strokeWidth="1.5" />
-                    <line x1="12" y1="6" x2="6" y2="12" stroke="#bdbdbd" strokeWidth="1.5" />
-                </svg>
-            </button>
-        </div>
 
         {/* gradient stuff */}
         <SatValCanvas hue={h} sat={s} val={v} onChange={onSVChange} />
@@ -450,7 +375,7 @@ export function ColorPicker({ color = '#FF0000', onChange, zIndex, onFocus, setP
             />
           ))}
         </div>
-    </div>
+    </Panel>
 
   );
 }

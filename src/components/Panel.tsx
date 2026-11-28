@@ -13,11 +13,13 @@ interface PanelProps {
   minH?: number;
   actions?: ReactNode;
   children: ReactNode;
+  onClose?: () => void;
+  playButton?: boolean;
 }
 
 export function Panel({
   label, headerColor, doc, onChange, onFocus, zIndex,
-  minW = 260, minH = 160, actions, children,
+  minW = 260, minH = 160, actions, children, onClose, playButton
 }: PanelProps) {
   const [pos, setPos] = useState({ x: doc.position.x, y: doc.position.y });
   const posRef = useRef(pos);
@@ -68,19 +70,19 @@ export function Panel({
           display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px',
           background: headerColor, borderBottom: '1px solid #ddd',
           cursor: 'grab', userSelect: 'none', touchAction: 'none', flexShrink: 0,
-          fontSize: 12, color: '#888',
+          fontSize: 12, color: '#888', 
         }}
       >
-        <span>{label}</span>
         <span
           onPointerDown={e => e.stopPropagation()}
-          style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
         >
           {actions}
         </span>
+        <span>{label}</span>
         <button
                 onPointerDown={e => e.stopPropagation()}
-                // onClick={onDelete}
+                onClick={onClose}
                 style={{ border: 'none', background: 'transparent', padding: '4px', marginLeft: 'auto' }}
                 >
                 <svg width="25px" height="25px" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">

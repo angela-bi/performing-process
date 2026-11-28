@@ -19,7 +19,7 @@ const DEFAULT_PANELS: Record<PanelKey, PanelDoc> = {
   camera:  { position: { x: 480, y: 40,  w: 400, h: 340 } },
   drawing: { position: { x: 900, y: 40,  w: 640, h: 700 } },
   brush:   { position: { x: 480, y: 400, w: 400, h: 360 } },
-  colorpicker: { position: { x: 100, y: 100, w: 400, h: 360 } }
+  colorpicker: { position: { x: 100, y: 100, w: 100, h: 360 } }
 };
 
 const PANEL_KEYS = Object.keys(DEFAULT_PANELS) as PanelKey[];
@@ -58,6 +58,8 @@ export default function App() {
   const [liveColor, setLiveColor] = useState<string | null>(null); // latest color chosen in the picker
   const [colorPickerOwner, setColorPickerOwner] = useState<string | null>(null); // sketch id that opened the picker
   const [showMic, setShowMic] = useState(false);
+  const [pickerPos, setPickerPos] = useState({ x: 100, y: 100 }); // remembered across picker open/close
+  const [pickerHistory, setPickerHistory] = useState<string[]>([]); // remembered across picker open/close
 
   const [panels, setPanels] = useState<Record<PanelKey, PanelDoc>>(() => {
     let saved: Partial<Record<PanelKey, Partial<PanelDoc>>> = {};
@@ -228,8 +230,11 @@ export default function App() {
         onChange={hex => setLiveColor(hex)}
         zIndex={zIndexMap['colorpicker'] ?? 1}
         onFocus={() => bringToFront('colorpicker')}
-        setPickerColor={setPickerColor}
-        showColorPicker={showColorPicker}
+        history={pickerHistory}
+        setHistory={setPickerHistory}
+        doc={panels.colorpicker}
+        onDocChange={c => updatePanel('colorpicker', c)}
+        onClose={() => setShowColorPicker(false)}
       />
       )
       }
